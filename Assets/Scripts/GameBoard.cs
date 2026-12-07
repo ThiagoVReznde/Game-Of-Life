@@ -1,0 +1,177 @@
+using System.Collections;
+using System.Collections.Generic;
+using Unity.Collections;
+using UnityEngine;
+using UnityEngine.Tilemaps;
+
+public class GameBoard : MonoBehaviour
+{
+    [SerializeField] private Tilemap currentState;
+    [SerializeField] private Tilemap nextState;
+    [SerializeField] private Tile aliveTile;
+    
+    [SerializeField] private float updateInterval = 0.1f;
+    
+    private Camera mainCamera;
+    private bool isSimulating = false;
+    private Coroutine simulationCoroutine;
+    [SerializeField] private GameObject pause;
+    [SerializeField] private GameObject play;
+
+    private HashSet<Vector3Int> aliveCells;
+    private HashSet<Vector3Int> cellsToCheck;
+
+    private void Awake()
+    {
+        mainCamera = Camera.main;
+
+        aliveCells = new HashSet<Vector3Int>();
+        cellsToCheck = new HashSet<Vector3Int>();
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Space))
+        {
+            ToggleSimulation();
+        }
+
+        if (!isSimulating && Input.GetKeyDown(KeyCode.C))
+        {
+            Clear();
+        }
+
+        if (!isSimulating)
+        {
+            HandleMouseInput();
+        }
+    }
+
+    private void ToggleSimulation()
+    {
+        isSimulating = !isSimulating;
+        pause.SetActive(!isSimulating);
+        play.SetActive(isSimulating);
+
+        if (isSimulating)
+        {
+            simulationCoroutine = StartCoroutine(Simulate()); 
+        }
+
+    }
+
+    private IEnumerator Simulate()
+    {
+        var interval = new WaitForSeconds(updateInterval);
+
+        while (isSimulating)
+        {
+            updateState();
+            yield return interval;
+        }   
+    }
+
+    private void updateState()
+    {
+        cellsToCheck.Clear();
+
+        foreach (Vector3Int cell in aliveCells)
+        {
+            for (int i = -1; i <= 1; i++)
+            {
+                for (int j = -1; j <= 1; j++)
+                {
+                    if (i == 0 && j == 0) continue;
+
+                    cellsToCheck.Add(cell + new Vector3Int(i, j, 0));
+                }
+            }
+        }
+
+        foreach (Vector3Int cell in cellsToCheck)
+        {
+            int neighbours = CountNeighbors(cell);
+            bool alive = IsAlive(cell);
+
+            if (!alive && neighbours == 3)
+            {
+                nextState.SetTile(cell, aliveTile);
+                aliveCells.Add(cell);
+            }   
+            else if (alive && (neighbours < 2 || neighbours > 3))
+            {
+                nextState.SetTile(cell, null);
+                aliveCells.Remove(cell);
+            }
+            else
+            {
+                nextState.SetTile(cell, currentState.GetTile(cell));
+            }
+        }
+
+        Tilemap aux = currentState;
+        currentState = nextState;
+        nextState = aux;
+        nextState.ClearAllTiles();
+    }
+
+    private int CountNeighbors(Vector3Int cell)
+    {
+        int count = 0;
+
+        for (int i = -1; i <= 1; i++)
+        {
+            for (int j = -1; j <= 1; j++)
+            {
+                if (i == 0 && j == 0) continue;
+                Vector3Int neighbour = cell + new Vector3Int(i, j, 0);
+                
+                if (IsAlive(neighbour))
+                    count++;
+            }
+        }
+
+        return count;
+    }
+
+    private bool IsAlive(Vector3Int cell)
+    {
+        return currentState.GetTile(cell) == aliveTile;
+    }
+
+    private void HandleMouseInput()
+    {
+        if (Input.GetMouseButton(0))
+        {
+            Vector3Int cell = GetMouseCellPosition();
+            currentState.SetTile(cell, aliveTile);
+            
+            if (!aliveCells.Contains(cell))
+                aliveCells.Add(cell);
+        }
+
+        else if (Input.GetMouseButton(1))
+        {
+            Vector3Int cell = GetMouseCellPosition();
+            currentState.SetTile(cell, null);
+
+            if (aliveCells.Contains(cell))
+                aliveCells.Remove(cell);
+        }
+    }
+
+    private Vector3Int GetMouseCellPosition()
+    {
+        Vector3 mouseWorldPos = mainCamera.ScreenToWorldPoint(Input.mousePosition);
+        mouseWorldPos.z = 0f;
+        return currentState.WorldToCell(mouseWorldPos);
+    }
+
+    private void Clear()
+    {
+        currentState.ClearAllTiles();
+        nextState.ClearAllTiles();
+
+        aliveCells.Clear();
+    }
+}
