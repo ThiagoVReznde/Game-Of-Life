@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Tilemaps;
+using TMPro;
+using System.Runtime.Serialization;
 
 public class GameBoard : MonoBehaviour
 {
@@ -11,15 +13,20 @@ public class GameBoard : MonoBehaviour
     [SerializeField] private Tile aliveTile;
     
     [SerializeField] private float updateInterval = 0.1f;
+
+    [SerializeField] private TMP_Text scoreText;
+    [SerializeField] private TMP_Text bestScore;
+    int best = 0;
     
     private Camera mainCamera;
-    private bool isSimulating = false;
     private Coroutine simulationCoroutine;
     [SerializeField] private GameObject pause;
     [SerializeField] private GameObject play;
 
     private HashSet<Vector3Int> aliveCells;
     private HashSet<Vector3Int> cellsToCheck;
+    private bool isSimulating = false;
+    int contador = 0;
 
     private void Awake()
     {
@@ -31,6 +38,8 @@ public class GameBoard : MonoBehaviour
 
     private void Update()
     {
+        UpdateUI();
+
         if (Input.GetKeyDown(KeyCode.Space))
         {
             ToggleSimulation();
@@ -81,8 +90,6 @@ public class GameBoard : MonoBehaviour
             {
                 for (int j = -1; j <= 1; j++)
                 {
-                    if (i == 0 && j == 0) continue;
-
                     cellsToCheck.Add(cell + new Vector3Int(i, j, 0));
                 }
             }
@@ -173,5 +180,15 @@ public class GameBoard : MonoBehaviour
         nextState.ClearAllTiles();
 
         aliveCells.Clear();
+    }
+
+    private void UpdateUI()
+    {
+        contador = aliveCells.Count;
+        scoreText.text = $"Células Vivas: {contador}";
+
+        if (isSimulating)
+            best = Mathf.Max(contador, best);
+        bestScore.text = $"Melhor Score: {best}";
     }
 }
