@@ -1,4 +1,4 @@
-# Computação Gráfica - Jogo da Vida
+# Computação Gráfica - Game of Life
 - Arthur Daniel Ribeiro Pereira Dantas Lourenço
 - Danilo Moraes Borges Piquiá
 - Matheus Oliveira Gouveia Campos
