@@ -23,10 +23,16 @@ public class GameBoard : MonoBehaviour
     [SerializeField] private GameObject pause;
     [SerializeField] private GameObject play;
 
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip sfxQuadradinhos;
+    [SerializeField] private AudioClip sfxNovaTela;
+    [SerializeField] private AudioClip sfxPause;
+
     private HashSet<Vector3Int> aliveCells;
     private HashSet<Vector3Int> cellsToCheck;
     private bool isSimulating = false;
     int contador = 0;
+    
 
     private void Awake()
     {
@@ -34,6 +40,8 @@ public class GameBoard : MonoBehaviour
 
         aliveCells = new HashSet<Vector3Int>();
         cellsToCheck = new HashSet<Vector3Int>();
+
+        audioSource.PlayOneShot(sfxQuadradinhos);
     }
 
     private void Update()
@@ -62,11 +70,16 @@ public class GameBoard : MonoBehaviour
         pause.SetActive(!isSimulating);
         play.SetActive(isSimulating);
 
+        if (!isSimulating)
+        {
+            audioSource.pitch = 1f;
+            audioSource.PlayOneShot(sfxPause);
+        }
+
         if (isSimulating)
         {
             simulationCoroutine = StartCoroutine(Simulate()); 
         }
-
     }
 
     private IEnumerator Simulate()
@@ -77,11 +90,12 @@ public class GameBoard : MonoBehaviour
         {
             updateState();
             yield return interval;
-        }   
+        }
     }
 
     private void updateState()
     {
+        bool play_audio = false;
         cellsToCheck.Clear();
 
         foreach (Vector3Int cell in aliveCells)
@@ -104,11 +118,13 @@ public class GameBoard : MonoBehaviour
             {
                 nextState.SetTile(cell, aliveTile);
                 aliveCells.Add(cell);
+                play_audio = true;
             }   
             else if (alive && (neighbours < 2 || neighbours > 3))
             {
                 nextState.SetTile(cell, null);
                 aliveCells.Remove(cell);
+                play_audio = true;
             }
             else
             {
@@ -120,6 +136,13 @@ public class GameBoard : MonoBehaviour
         currentState = nextState;
         nextState = aux;
         nextState.ClearAllTiles();
+
+        if (play_audio)
+        {
+            float rand_pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+            audioSource.pitch = rand_pitch;
+            audioSource.PlayOneShot(sfxNovaTela, 0.2f);
+        }
     }
 
     private int CountNeighbors(Vector3Int cell)
@@ -154,7 +177,12 @@ public class GameBoard : MonoBehaviour
             currentState.SetTile(cell, aliveTile);
             
             if (!aliveCells.Contains(cell))
+            {
                 aliveCells.Add(cell);
+                float rand_pitch = UnityEngine.Random.Range(0.95f, 1.05f);
+                audioSource.pitch = rand_pitch + 0.55f;
+                audioSource.PlayOneShot(sfxQuadradinhos, 0.2f);
+            }
         }
 
         else if (Input.GetMouseButton(1))
